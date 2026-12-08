@@ -13,21 +13,34 @@
       <p class="kicker">Xưởng Phụ Kiện 2027</p>
       <label for="tiktok">TikTok</label>
       <div class="input-row"><span>@</span><input id="tiktok" value="xuongphukien2027" /></div>
-      <button id="connect">Kết nối TikTok</button>
-      <div id="status" class="status">Chưa kết nối</div>
+      <button id="connect" type="button">Kết nối TikTok</button>
+      <div id="status" class="status">Chưa kết nối dữ liệu live</div>
 
       <div class="view-card">
-        <span>Số mắt đang xem (mô phỏng)</span>
+        <span>Số mắt xem mô phỏng</span>
         <strong id="viewerCount">1</strong>
-        <input id="viewerRange" type="range" min="1" max="25" value="1" />
+        <input id="viewerRange" type="range" min="1" max="25" value="1" aria-label="Mô phỏng số người xem" />
+        <small>Tăng thanh trượt để thử lời chào khi có người vào.</small>
       </div>
 
-      <label for="mode">Chế độ đọc</label>
+      <section class="greeting-settings">
+        <label class="check-label"><input id="greetEnabled" type="checkbox" checked /> Tự chào khi số người xem tăng</label>
+        <label for="greetingCooldown">Nghỉ giữa các lời chào</label>
+        <select id="greetingCooldown">
+          <option value="15">15 giây</option>
+          <option value="30" selected>30 giây</option>
+          <option value="60">1 phút</option>
+        </select>
+        <button id="testGreeting" type="button">Thử lời chào</button>
+        <div id="greetingStatus" class="status" aria-live="polite">Sẵn sàng · sự kiện hiện đang mô phỏng</div>
+      </section>
+
+      <label for="mode">Chế độ đọc kịch bản</label>
       <select id="mode">
         <option value="random">Ngẫu nhiên tự nhiên</option>
         <option value="sequence">Theo thứ tự</option>
       </select>
-      <button id="toggleRead" class="primary">Bắt đầu đọc</button>
+      <button id="toggleRead" class="primary" type="button">Bắt đầu đọc</button>
     </aside>
 
     <section class="workspace">
@@ -47,16 +60,15 @@
             <label for="productOffer">Ưu đãi</label>
             <input id="productOffer" value="Áp mã giảm giá trong phiên live" />
           </section>
-
           <section class="panel voice-panel">
             <h2>Giọng AI clone · ElevenLabs</h2>
-            <p class="help">Nhập API key và Voice ID của giọng bạn có quyền sử dụng. Key chỉ dùng trong phiên trang này, không được lưu vào localStorage hay file máy chủ.</p>
+            <p class="help">Chỉ dùng giọng bạn sở hữu hoặc được phép sử dụng. Key chỉ nằm trong phiên trang hiện tại.</p>
             <label for="apiKey">ElevenLabs API key</label>
-            <input id="apiKey" type="password" autocomplete="off" placeholder="Nhập key khi sẵn sàng" />
+            <input id="apiKey" type="password" autocomplete="off" placeholder="Nhập API key" />
             <label for="voiceId">Voice ID</label>
-            <input id="voiceId" autocomplete="off" placeholder="Ví dụ: ID giọng trong ElevenLabs" />
+            <input id="voiceId" autocomplete="off" placeholder="Nhập Voice ID" />
             <button id="testVoice" type="button">Thử giọng AI</button>
-            <div id="voiceStatus" class="status" role="status">Chưa cấu hình · sẽ dùng giọng trình duyệt</div>
+            <div id="voiceStatus" class="status" role="status">Chưa cấu hình · dùng giọng trình duyệt</div>
           </section>
         </div>
 
@@ -74,13 +86,9 @@
   </main>
 
   <section id="obsOverlay" class="obs-overlay">
-    <div class="obs-product">
-      <span id="obsName">Đèn xoay 360 độ + Tranh Tết 2027</span>
-      <strong id="obsPrice">Liên hệ ưu đãi live</strong>
-    </div>
+    <div class="obs-product"><span id="obsName">Đèn xoay 360 độ + Tranh Tết 2027</span><strong id="obsPrice">Liên hệ ưu đãi live</strong></div>
     <p id="obsScript"></p>
   </section>
-
   <script src="app.js"></script>
 </body>
 </html>

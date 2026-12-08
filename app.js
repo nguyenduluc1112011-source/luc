@@ -20,13 +20,25 @@ const scripts = [
   {level:3,text:"Cần tư vấn kỹ hơn về kích thước tranh hoặc cách treo đèn cho hợp diện tích nhà, cứ để lại bình luận em giải đáp ngay trên live!"},
   {level:3,text:"Cuối phiên ưu đãi đang mở trên giỏ hàng, cả nhà chọn đúng phân loại đèn xoay hoặc bộ tranh Tết 2027 rồi bấm thanh toán sớm nhé!"}
 ];
+const greetings = [
+  'Chào mừng cả nhà vừa ghé phiên live nha! Cứ thoải mái xem mẫu, cần tư vấn thì để lại bình luận nhé.',
+  'Xin chào mọi người mới vào live, cảm ơn cả nhà đã ghé chơi. Mình đang giới thiệu đèn xoay và tranh Tết 2027 đây ạ!',
+  'Chào cả nhà vừa vào xem live! Mọi người đang ở đâu, để lại lời chào cho vui nha.',
+  'Rất vui vì cả nhà ghé xem phiên live. Cứ xem thoải mái, cần xem kỹ mẫu nào thì nhắn mình nhé!',
+  'Em chào cả nhà mới vào live ạ! Hôm nay mình đang xem đồ trang trí Tết, có câu hỏi cứ bình luận giúp em nha.'
+];
 
-let timer = null;
-let index = 0;
+let scriptTimer = null;
+let scriptIndex = 0;
 let lastSpokenIndex = -1;
 let activeAudio = null;
+let greetingTimer = null;
+let lastGreetingAt = 0;
+let previousViewerCount = Number(document.querySelector('#viewerRange').value);
+let speechGeneration = 0;
 
-const list = document.querySelector('#scriptList');
+const $ = selector => document.querySelector(selector);
+const list = $('#scriptList');
 scripts.forEach((item, i) => {
   const row = document.createElement('div');
   row.className = 'script-item';
@@ -42,145 +54,129 @@ scripts.forEach((item, i) => {
   list.appendChild(row);
 });
 
-function currentLevel(viewers) {
-  if (viewers <= 4) return 1;
-  if (viewers <= 10) return 2;
-  return 3;
-}
-
-function updateViewer() {
-  const viewers = Number(document.querySelector('#viewerRange').value);
-  document.querySelector('#viewerCount').textContent = viewers;
+function currentLevel(viewers) { return viewers <= 4 ? 1 : viewers <= 10 ? 2 : 3; }
+function updateViewerDisplay(viewers) {
+  $('#viewerCount').textContent = viewers;
   const level = currentLevel(viewers);
-  document.querySelector('#levelBadge').textContent = `CẤP ${level} · ${level === 1 ? '1–4 mắt' : level === 2 ? '5–10 mắt' : '11–25 mắt'}`;
+  $('#levelBadge').textContent = `CẤP ${level} · ${level === 1 ? '1–4 mắt' : level === 2 ? '5–10 mắt' : '11–25 mắt'}`;
   return level;
 }
-
-document.querySelector('#viewerRange').addEventListener('input', updateViewer);
-
 function stopSpeech() {
+  speechGeneration++;
   window.speechSynthesis?.cancel();
-  if (activeAudio) {
-    activeAudio.pause();
-    activeAudio.src = '';
-    activeAudio = null;
-  }
+  if (activeAudio) { activeAudio.pause(); URL.revokeObjectURL(activeAudio.src); activeAudio = null; }
 }
-
-function browserSpeak(text) {
+function browserSpeak(text, generation) {
   return new Promise((resolve, reject) => {
-    if (!window.speechSynthesis) return reject(new Error('Trình duyệt này không hỗ trợ đọc văn bản.'));
+    if (!window.speechSynthesis) return reject(new Error('Trình duyệt không hỗ trợ đọc văn bản.'));
     const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = 'vi-VN';
-    utterance.rate = 0.98;
-    utterance.pitch = 1;
+    utterance.lang = 'vi-VN'; utterance.rate = 0.98; utterance.pitch = 1;
     utterance.onend = resolve;
     utterance.onerror = event => reject(new Error(event.error || 'Không phát được giọng trình duyệt.'));
-    window.speechSynthesis.speak(utterance);
+    if (generation === speechGeneration) window.speechSynthesis.speak(utterance);
   });
 }
-
 async function speak(text) {
   stopSpeech();
-  const apiKey = document.querySelector('#apiKey').value.trim();
-  const voiceId = document.querySelector('#voiceId').value.trim();
-  const voiceStatus = document.querySelector('#voiceStatus');
+  const generation = speechGeneration;
+  const apiKey = $('#apiKey').value.trim();
+  const voiceId = $('#voiceId').value.trim();
+  const status = $('#voiceStatus');
   if (!apiKey || !voiceId) {
-    voiceStatus.textContent = 'Đang dùng giọng trình duyệt';
-    try { await browserSpeak(text); } catch (error) { voiceStatus.textContent = error.message; }
+    status.textContent = 'Đang dùng giọng trình duyệt';
+    try { await browserSpeak(text, generation); } catch (error) { status.textContent = error.message; }
     return;
   }
-
-  voiceStatus.textContent = 'Đang tạo giọng AI…';
+  status.textContent = 'Đang tạo giọng AI…';
   try {
-    const response = await fetch('/api/tts', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ apiKey, voiceId, text })
-    });
+    const response = await fetch('/api/tts', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({apiKey,voiceId,text}) });
     if (!response.ok) {
       const result = await response.json().catch(() => ({}));
       throw new Error(result.error || `TTS không thành công (${response.status}).`);
     }
-    const audioBlob = await response.blob();
-    activeAudio = new Audio(URL.createObjectURL(audioBlob));
-    activeAudio.onended = () => {
-      if (activeAudio) URL.revokeObjectURL(activeAudio.src);
-      activeAudio = null;
-      voiceStatus.textContent = 'Đang dùng giọng AI clone';
-    };
-    activeAudio.onerror = () => { voiceStatus.textContent = 'Không phát được audio AI.'; };
+    const blob = await response.blob();
+    if (generation !== speechGeneration) return;
+    activeAudio = new Audio(URL.createObjectURL(blob));
+    activeAudio.onended = () => { if (activeAudio) URL.revokeObjectURL(activeAudio.src); activeAudio = null; };
+    activeAudio.onerror = () => { status.textContent = 'Không phát được audio AI.'; };
     await activeAudio.play();
-    voiceStatus.textContent = 'Đang dùng giọng AI clone';
+    status.textContent = 'Đang dùng giọng AI clone';
   } catch (error) {
-    voiceStatus.textContent = `${error.message} · thử giọng trình duyệt`;
-    try { await browserSpeak(text); } catch (fallbackError) { voiceStatus.textContent = fallbackError.message; }
+    if (generation !== speechGeneration) return;
+    status.textContent = `${error.message} · thử giọng trình duyệt`;
+    try { await browserSpeak(text, generation); } catch (fallbackError) { status.textContent = fallbackError.message; }
   }
 }
-
-function chooseRow() {
-  const level = updateViewer();
+function chooseScript() {
+  const level = currentLevel(Number($('#viewerRange').value));
   const rows = [...document.querySelectorAll('.script-item')];
   let candidates = rows.filter(row => row.querySelector('.level').textContent === `CẤP ${level}`);
-  if (!candidates.length) candidates = rows;
-
-  if (document.querySelector('#mode').value === 'random') {
-    if (candidates.length > 1 && lastSpokenIndex >= 0) {
-      const withoutLast = candidates.filter(row => Number(row.querySelector('b').textContent) - 1 !== lastSpokenIndex);
-      if (withoutLast.length) candidates = withoutLast;
-    }
-    const row = candidates[Math.floor(Math.random() * candidates.length)];
-    lastSpokenIndex = Number(row.querySelector('b').textContent) - 1;
-    return row;
+  if ($('#mode').value === 'sequence') return rows[scriptIndex++ % rows.length];
+  if (candidates.length > 1 && lastSpokenIndex >= 0) {
+    const remaining = candidates.filter(row => Number(row.querySelector('b').textContent) - 1 !== lastSpokenIndex);
+    if (remaining.length) candidates = remaining;
   }
-  return rows[index++ % rows.length];
+  const selected = candidates[Math.floor(Math.random() * candidates.length)];
+  lastSpokenIndex = Number(selected.querySelector('b').textContent) - 1;
+  return selected;
 }
-
 async function readNext() {
-  const row = chooseRow();
+  const row = chooseScript();
   const text = row.querySelector('textarea').value.trim();
   if (!text) return;
-  document.querySelector('#currentScript').textContent = text;
-  document.querySelector('#obsScript').textContent = text;
+  $('#currentScript').textContent = text;
+  $('#obsScript').textContent = text;
   await speak(text);
 }
-
-document.querySelector('#toggleRead').addEventListener('click', event => {
-  if (timer) {
-    clearInterval(timer);
-    timer = null;
-    stopSpeech();
-    event.target.textContent = 'Bắt đầu đọc';
+function greetViewer() {
+  const now = Date.now();
+  const cooldown = Number($('#greetingCooldown').value) * 1000;
+  if (!$('#greetEnabled').checked) return;
+  if (now - lastGreetingAt < cooldown) {
+    $('#greetingStatus').textContent = 'Có lượt vào mới · đang nghỉ chống lặp lời chào.';
+    return;
+  }
+  const message = greetings[Math.floor(Math.random() * greetings.length)];
+  lastGreetingAt = now;
+  $('#greetingStatus').textContent = `Đang chào người xem mới (mô phỏng): “${message}”`;
+  $('#currentScript').textContent = message;
+  $('#obsScript').textContent = message;
+  speak(message);
+}
+$('#viewerRange').addEventListener('input', () => {
+  const count = Number($('#viewerRange').value);
+  updateViewerDisplay(count);
+  if (count > previousViewerCount) {
+    clearTimeout(greetingTimer);
+    const arrivals = count - previousViewerCount;
+    previousViewerCount = count;
+    $('#greetingStatus').textContent = `${arrivals} lượt vào xem mới (mô phỏng) · chờ chào…`;
+    greetingTimer = setTimeout(greetViewer, 1200);
   } else {
-    readNext();
-    timer = setInterval(readNext, 38000);
-    event.target.textContent = 'Dừng đọc';
+    previousViewerCount = count;
   }
 });
-
-document.querySelector('#testVoice').addEventListener('click', () => {
-  const apiKey = document.querySelector('#apiKey').value.trim();
-  const voiceId = document.querySelector('#voiceId').value.trim();
-  if (!apiKey || !voiceId) {
-    document.querySelector('#voiceStatus').textContent = 'Hãy nhập cả API key và Voice ID để thử giọng AI.';
-    return;
+$('#testGreeting').addEventListener('click', greetViewer);
+$('#toggleRead').addEventListener('click', event => {
+  if (scriptTimer) {
+    clearInterval(scriptTimer); scriptTimer = null; stopSpeech(); event.currentTarget.textContent = 'Bắt đầu đọc';
+  } else {
+    readNext(); scriptTimer = setInterval(readNext, 38000); event.currentTarget.textContent = 'Dừng đọc';
+  }
+});
+$('#testVoice').addEventListener('click', () => {
+  if (!$('#apiKey').value.trim() || !$('#voiceId').value.trim()) {
+    $('#voiceStatus').textContent = 'Nhập cả API key và Voice ID để thử giọng AI.'; return;
   }
   speak('Xin chào cả nhà, mình đang thử giọng đọc AI cho phiên live hôm nay.');
 });
-
-document.querySelector('#apiKey').addEventListener('input', () => {
-  document.querySelector('#voiceStatus').textContent = 'Key chỉ nằm trong phiên trang hiện tại; không được lưu.';
+$('#apiKey').addEventListener('input', () => { $('#voiceStatus').textContent = 'Key chỉ nằm trong phiên trang hiện tại; không được lưu.'; });
+$('#connect').addEventListener('click', () => {
+  const handle = $('#tiktok').value.trim().replace(/^@/, '');
+  $('#status').textContent = handle ? `Đã nhập @${handle} · chưa kết nối sự kiện live thật` : 'Nhập username TikTok trước.';
 });
-
-document.querySelector('#connect').addEventListener('click', () => {
-  const handle = document.querySelector('#tiktok').value.trim().replace(/^@/, '');
-  const status = document.querySelector('#status');
-  if (!handle) return;
-  status.textContent = `Đã nhập @${handle} · chưa kết nối dữ liệu live`;
-  status.classList.add('live');
-});
-
-['productName','productPrice'].forEach(id => document.querySelector(`#${id}`).addEventListener('input', () => {
-  document.querySelector('#obsName').textContent = document.querySelector('#productName').value;
-  document.querySelector('#obsPrice').textContent = document.querySelector('#productPrice').value;
+['productName','productPrice'].forEach(id => $(`#${id}`).addEventListener('input', () => {
+  $('#obsName').textContent = $('#productName').value;
+  $('#obsPrice').textContent = $('#productPrice').value;
 }));
+updateViewerDisplay(previousViewerCount);
