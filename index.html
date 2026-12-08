@@ -11,18 +11,18 @@
     <aside class="sidebar">
       <h1>LIVE SALE</h1>
       <p class="kicker">Xưởng Phụ Kiện 2027</p>
-      <label>TikTok</label>
+      <label for="tiktok">TikTok</label>
       <div class="input-row"><span>@</span><input id="tiktok" value="xuongphukien2027" /></div>
       <button id="connect">Kết nối TikTok</button>
       <div id="status" class="status">Chưa kết nối</div>
 
       <div class="view-card">
-        <span>Số mắt đang xem</span>
+        <span>Số mắt đang xem (mô phỏng)</span>
         <strong id="viewerCount">1</strong>
         <input id="viewerRange" type="range" min="1" max="25" value="1" />
       </div>
 
-      <label>Chế độ đọc</label>
+      <label for="mode">Chế độ đọc</label>
       <select id="mode">
         <option value="random">Ngẫu nhiên tự nhiên</option>
         <option value="sequence">Theo thứ tự</option>
@@ -37,18 +37,31 @@
       </header>
 
       <div class="editor-grid">
-        <section class="panel">
-          <h2>Thông tin sản phẩm</h2>
-          <label>Tên sản phẩm</label>
-          <input id="productName" value="Đèn xoay 360 độ + Tranh Tết 2027" />
-          <label>Giá</label>
-          <input id="productPrice" value="Liên hệ ưu đãi live" />
-          <label>Ưu đãi</label>
-          <input id="productOffer" value="Áp mã giảm giá trong phiên live" />
-        </section>
+        <div class="left-column">
+          <section class="panel">
+            <h2>Thông tin sản phẩm</h2>
+            <label for="productName">Tên sản phẩm</label>
+            <input id="productName" value="Đèn xoay 360 độ + Tranh Tết 2027" />
+            <label for="productPrice">Giá</label>
+            <input id="productPrice" value="Liên hệ ưu đãi live" />
+            <label for="productOffer">Ưu đãi</label>
+            <input id="productOffer" value="Áp mã giảm giá trong phiên live" />
+          </section>
+
+          <section class="panel voice-panel">
+            <h2>Giọng AI clone · ElevenLabs</h2>
+            <p class="help">Nhập API key và Voice ID của giọng bạn có quyền sử dụng. Key chỉ dùng trong phiên trang này, không được lưu vào localStorage hay file máy chủ.</p>
+            <label for="apiKey">ElevenLabs API key</label>
+            <input id="apiKey" type="password" autocomplete="off" placeholder="Nhập key khi sẵn sàng" />
+            <label for="voiceId">Voice ID</label>
+            <input id="voiceId" autocomplete="off" placeholder="Ví dụ: ID giọng trong ElevenLabs" />
+            <button id="testVoice" type="button">Thử giọng AI</button>
+            <div id="voiceStatus" class="status" role="status">Chưa cấu hình · sẽ dùng giọng trình duyệt</div>
+          </section>
+        </div>
 
         <section class="panel scripts-panel">
-          <h2>20 câu lời</h2>
+          <h2>20 câu thoại</h2>
           <div id="scriptList"></div>
         </section>
       </div>

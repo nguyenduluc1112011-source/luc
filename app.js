@@ -23,12 +23,22 @@ const scripts = [
 
 let timer = null;
 let index = 0;
+let lastSpokenIndex = -1;
+let activeAudio = null;
 
 const list = document.querySelector('#scriptList');
 scripts.forEach((item, i) => {
   const row = document.createElement('div');
   row.className = 'script-item';
-  row.innerHTML = `<b>${i + 1}</b><textarea aria-label="Câu ${i + 1}">${item.text}</textarea><span class="level">CẤP ${item.level}</span>`;
+  const number = document.createElement('b');
+  number.textContent = String(i + 1);
+  const textarea = document.createElement('textarea');
+  textarea.setAttribute('aria-label', `Câu ${i + 1}`);
+  textarea.value = item.text;
+  const level = document.createElement('span');
+  level.className = 'level';
+  level.textContent = `CẤP ${item.level}`;
+  row.append(number, textarea, level);
   list.appendChild(row);
 });
 
@@ -48,36 +58,98 @@ function updateViewer() {
 
 document.querySelector('#viewerRange').addEventListener('input', updateViewer);
 
-function speak(text) {
-  if (!window.speechSynthesis) return;
-  window.speechSynthesis.cancel();
-  const voice = new SpeechSynthesisUtterance(text);
-  voice.lang = 'vi-VN';
-  voice.rate = 0.98;
-  voice.pitch = 1;
-  window.speechSynthesis.speak(voice);
+function stopSpeech() {
+  window.speechSynthesis?.cancel();
+  if (activeAudio) {
+    activeAudio.pause();
+    activeAudio.src = '';
+    activeAudio = null;
+  }
 }
 
-function readNext() {
+function browserSpeak(text) {
+  return new Promise((resolve, reject) => {
+    if (!window.speechSynthesis) return reject(new Error('Trình duyệt này không hỗ trợ đọc văn bản.'));
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = 'vi-VN';
+    utterance.rate = 0.98;
+    utterance.pitch = 1;
+    utterance.onend = resolve;
+    utterance.onerror = event => reject(new Error(event.error || 'Không phát được giọng trình duyệt.'));
+    window.speechSynthesis.speak(utterance);
+  });
+}
+
+async function speak(text) {
+  stopSpeech();
+  const apiKey = document.querySelector('#apiKey').value.trim();
+  const voiceId = document.querySelector('#voiceId').value.trim();
+  const voiceStatus = document.querySelector('#voiceStatus');
+  if (!apiKey || !voiceId) {
+    voiceStatus.textContent = 'Đang dùng giọng trình duyệt';
+    try { await browserSpeak(text); } catch (error) { voiceStatus.textContent = error.message; }
+    return;
+  }
+
+  voiceStatus.textContent = 'Đang tạo giọng AI…';
+  try {
+    const response = await fetch('/api/tts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ apiKey, voiceId, text })
+    });
+    if (!response.ok) {
+      const result = await response.json().catch(() => ({}));
+      throw new Error(result.error || `TTS không thành công (${response.status}).`);
+    }
+    const audioBlob = await response.blob();
+    activeAudio = new Audio(URL.createObjectURL(audioBlob));
+    activeAudio.onended = () => {
+      if (activeAudio) URL.revokeObjectURL(activeAudio.src);
+      activeAudio = null;
+      voiceStatus.textContent = 'Đang dùng giọng AI clone';
+    };
+    activeAudio.onerror = () => { voiceStatus.textContent = 'Không phát được audio AI.'; };
+    await activeAudio.play();
+    voiceStatus.textContent = 'Đang dùng giọng AI clone';
+  } catch (error) {
+    voiceStatus.textContent = `${error.message} · thử giọng trình duyệt`;
+    try { await browserSpeak(text); } catch (fallbackError) { voiceStatus.textContent = fallbackError.message; }
+  }
+}
+
+function chooseRow() {
   const level = updateViewer();
   const rows = [...document.querySelectorAll('.script-item')];
-  let candidates = rows.filter(row => row.querySelector('.level').textContent.includes(String(level)));
-  let row;
+  let candidates = rows.filter(row => row.querySelector('.level').textContent === `CẤP ${level}`);
+  if (!candidates.length) candidates = rows;
+
   if (document.querySelector('#mode').value === 'random') {
-    row = candidates[Math.floor(Math.random() * candidates.length)];
-  } else {
-    row = rows[index++ % rows.length];
+    if (candidates.length > 1 && lastSpokenIndex >= 0) {
+      const withoutLast = candidates.filter(row => Number(row.querySelector('b').textContent) - 1 !== lastSpokenIndex);
+      if (withoutLast.length) candidates = withoutLast;
+    }
+    const row = candidates[Math.floor(Math.random() * candidates.length)];
+    lastSpokenIndex = Number(row.querySelector('b').textContent) - 1;
+    return row;
   }
-  const text = row.querySelector('textarea').value;
+  return rows[index++ % rows.length];
+}
+
+async function readNext() {
+  const row = chooseRow();
+  const text = row.querySelector('textarea').value.trim();
+  if (!text) return;
   document.querySelector('#currentScript').textContent = text;
   document.querySelector('#obsScript').textContent = text;
-  speak(text);
+  await speak(text);
 }
 
 document.querySelector('#toggleRead').addEventListener('click', event => {
   if (timer) {
-    clearInterval(timer); timer = null;
-    window.speechSynthesis?.cancel();
+    clearInterval(timer);
+    timer = null;
+    stopSpeech();
     event.target.textContent = 'Bắt đầu đọc';
   } else {
     readNext();
@@ -86,15 +158,29 @@ document.querySelector('#toggleRead').addEventListener('click', event => {
   }
 });
 
+document.querySelector('#testVoice').addEventListener('click', () => {
+  const apiKey = document.querySelector('#apiKey').value.trim();
+  const voiceId = document.querySelector('#voiceId').value.trim();
+  if (!apiKey || !voiceId) {
+    document.querySelector('#voiceStatus').textContent = 'Hãy nhập cả API key và Voice ID để thử giọng AI.';
+    return;
+  }
+  speak('Xin chào cả nhà, mình đang thử giọng đọc AI cho phiên live hôm nay.');
+});
+
+document.querySelector('#apiKey').addEventListener('input', () => {
+  document.querySelector('#voiceStatus').textContent = 'Key chỉ nằm trong phiên trang hiện tại; không được lưu.';
+});
+
 document.querySelector('#connect').addEventListener('click', () => {
   const handle = document.querySelector('#tiktok').value.trim().replace(/^@/, '');
   const status = document.querySelector('#status');
   if (!handle) return;
-  status.textContent = `Đã cấu hình @${handle} · chờ live bắt đầu`;
+  status.textContent = `Đã nhập @${handle} · chưa kết nối dữ liệu live`;
   status.classList.add('live');
 });
 
-['productName','productPrice'].forEach(id => document.querySelector('#' + id).addEventListener('input', () => {
+['productName','productPrice'].forEach(id => document.querySelector(`#${id}`).addEventListener('input', () => {
   document.querySelector('#obsName').textContent = document.querySelector('#productName').value;
   document.querySelector('#obsPrice').textContent = document.querySelector('#productPrice').value;
 }));
