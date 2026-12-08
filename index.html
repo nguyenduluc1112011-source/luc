@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Live Sale Assistant</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main class="app">
+    <aside class="sidebar">
+      <h1>LIVE SALE</h1>
+      <p class="kicker">Xưởng Phụ Kiện 2027</p>
+      <label>TikTok</label>
+      <div class="input-row"><span>@</span><input id="tiktok" value="xuongphukien2027" /></div>
+      <button id="connect">Kết nối TikTok</button>
+      <div id="status" class="status">Chưa kết nối</div>
+
+      <div class="view-card">
+        <span>Số mắt đang xem</span>
+        <strong id="viewerCount">1</strong>
+        <input id="viewerRange" type="range" min="1" max="25" value="1" />
+      </div>
+
+      <label>Chế độ đọc</label>
+      <select id="mode">
+        <option value="random">Ngẫu nhiên tự nhiên</option>
+        <option value="sequence">Theo thứ tự</option>
+      </select>
+      <button id="toggleRead" class="primary">Bắt đầu đọc</button>
+    </aside>
+
+    <section class="workspace">
+      <header>
+        <div><span>Chương trình</span><strong>TẾT 2027</strong></div>
+        <div id="levelBadge" class="badge">CẤP 1 · 1–4 mắt</div>
+      </header>
+
+      <div class="editor-grid">
+        <section class="panel">
+          <h2>Thông tin sản phẩm</h2>
+          <label>Tên sản phẩm</label>
+          <input id="productName" value="Đèn xoay 360 độ + Tranh Tết 2027" />
+          <label>Giá</label>
+          <input id="productPrice" value="Liên hệ ưu đãi live" />
+          <label>Ưu đãi</label>
+          <input id="productOffer" value="Áp mã giảm giá trong phiên live" />
+        </section>
+
+        <section class="panel scripts-panel">
+          <h2>20 câu lời</h2>
+          <div id="scriptList"></div>
+        </section>
+      </div>
+
+      <section class="now-reading">
+        <span>ĐANG ĐỌC</span>
+        <p id="currentScript">Bấm “Bắt đầu đọc” để chạy câu nói.</p>
+      </section>
+    </section>
+  </main>
+
+  <section id="obsOverlay" class="obs-overlay">
+    <div class="obs-product">
+      <span id="obsName">Đèn xoay 360 độ + Tranh Tết 2027</span>
+      <strong id="obsPrice">Liên hệ ưu đãi live</strong>
+    </div>
+    <p id="obsScript"></p>
+  </section>
+
+  <script src="app.js"></script>
+</body>
+</html>
